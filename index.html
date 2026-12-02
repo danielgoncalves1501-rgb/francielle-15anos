@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Convite — Francielle 15 anos</title>
 
-  <!-- Prévia no WhatsApp (depois de hospedar, troque pela URL completa da imagem) -->
+  <!-- Prévia no WhatsApp -->
   <meta property="og:title" content="Convite — Francielle 15 anos" />
   <meta property="og:description" content="A outra mãe solicita sua presença... Toque para abrir!" />
   <meta property="og:url" content="https://danielgoncalves1501-rgb.github.io/francielle-15anos/" />
@@ -47,7 +47,6 @@
       }
     }
 
-    /* Todas as camadas ocupam exatamente o mesmo espaço para não dar "pulo" na troca */
     .layer {
       position: absolute;
       inset: 0;
@@ -62,13 +61,11 @@
       opacity: 1;
     }
 
-    /* Ordem de empilhamento das 4 etapas */
     #video1 { z-index: 1; }
     #img1   { z-index: 2; cursor: pointer; transition: opacity 0.45s ease, transform 0.45s ease; }
     #video2 { z-index: 3; transition: opacity 0.35s ease; }
     #img2   { z-index: 4; }
 
-    /* Efeito suave quando a carta abre */
     #img1.clickable {
       pointer-events: auto;
     }
@@ -79,7 +76,6 @@
       pointer-events: none;
     }
 
-    /* Pulso no botão roxo do envelope indicando o clique */
     .pulse-ring {
       position: absolute;
       top: 58.5%;
@@ -106,7 +102,33 @@
       100% { transform: translate(-50%, -50%) scale(1.38); opacity: 0; }
     }
 
-    /* Áreas clicáveis opcionais na imagem final (Mapa e WhatsApp) */
+    /* Botão discreto para silenciar/reativar a música */
+    .sound-btn {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 10;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 224, 102, 0.55);
+      background: rgba(6, 9, 26, 0.65);
+      color: #ffe066;
+      font-size: 18px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .sound-btn.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
     .hotspots {
       position: absolute;
       inset: 0;
@@ -125,7 +147,6 @@
       display: block;
     }
 
-    /* Sobre "Local: R. Alto do Tanque 645" */
     .hs-mapa {
       top: 38%;
       left: 66%;
@@ -133,7 +154,6 @@
       height: 17%;
     }
 
-    /* Sobre "Favor confirmar a presença" */
     .hs-rsvp {
       top: 82%;
       left: 16%;
@@ -144,18 +164,22 @@
 </head>
 <body>
   <div class="stage">
-    <!-- Etapa 1: Animação da página 1 (muda para garantir autoplay no celular) -->
+    <!-- Etapa 1: Animação da página 1 -->
     <video id="video1" class="layer visible" src="pag1.mp4" autoplay muted playsinline webkit-playsinline preload="auto"></video>
 
-    <!-- Etapa 2: Imagem estática da página 1 aguardando clique -->
+    <!-- Etapa 2: Imagem estática da página 1 -->
     <img id="img1" class="layer" src="pag1.png" alt="Convite — Toque para abrir" />
     <div id="pulse" class="pulse-ring"></div>
 
-    <!-- Etapa 3: Animação da página 2 (toca com som, se houver) -->
-    <video id="video2" class="layer" src="pag2.mp4" playsinline webkit-playsinline preload="auto"></video>
+    <!-- Etapa 3: Animação da página 2 (muda para não conflitar com musica.mp3) -->
+    <video id="video2" class="layer" src="pag2.mp4" muted playsinline webkit-playsinline preload="auto"></video>
 
     <!-- Etapa 4: Imagem estática final da página 2 -->
     <img id="img2" class="layer" src="pag2.png" alt="Informações do aniversário de 15 anos da Francielle" />
+
+    <!-- Botão de som e trilha sonora independente -->
+    <button id="btnSom" class="sound-btn" type="button" aria-label="Silenciar ou ativar música">🔊</button>
+    <audio id="musica" src="musica.mp3" loop preload="auto"></audio>
 
     <!-- Links opcionais ativos apenas na etapa 4 -->
     <div id="hotspots" class="hotspots">
@@ -179,8 +203,11 @@
     const video2 = document.getElementById('video2');
     const img2 = document.getElementById('img2');
     const hotspots = document.getElementById('hotspots');
+    const musica = document.getElementById('musica');
+    const btnSom = document.getElementById('btnSom');
 
     let etapa = 1;
+    let somAtivo = true;
 
     function irParaCapaEstatica() {
       if (etapa >= 2) return;
@@ -199,9 +226,16 @@
       img1.classList.remove('clickable');
       img1.classList.add('opening');
 
+      // Inicia a música no clique para desbloquear áudio no celular
+      btnSom.classList.add('visible');
+      musica.currentTime = 0;
+      musica.play().catch(() => {
+        somAtivo = false;
+        btnSom.textContent = '🔇';
+      });
+
       video2.classList.add('visible');
       video2.play().catch(() => {
-        // Fallback caso o vídeo 2 falhe por algum motivo de rede
         irParaImagemFinal();
       });
     }
@@ -213,12 +247,34 @@
       hotspots.classList.add('active');
       video2.pause();
       video2.classList.remove('visible');
+      // A música continua tocando normalmente aqui
     }
 
-    // Etapa 1 -> Etapa 2: ao terminar o vídeo 1, fixa na imagem estática
+    // Controle manual de som (🔊 / 🔇)
+    btnSom.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (musica.paused) {
+        musica.play();
+        somAtivo = true;
+        btnSom.textContent = '🔊';
+      } else {
+        musica.pause();
+        somAtivo = false;
+        btnSom.textContent = '🔇';
+      }
+    });
+
+    // Pausa o áudio automaticamente se a pessoa sair da página (ex.: abrir o Mapa ou WhatsApp)
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        musica.pause();
+      } else if (etapa >= 3 && somAtivo) {
+        musica.play().catch(() => {});
+      }
+    });
+
     video1.addEventListener('ended', irParaCapaEstatica);
 
-    // Permite clicar também se a pessoa tocar depois que o envelope já apareceu (2s)
     video1.addEventListener('timeupdate', () => {
       if (etapa === 1 && video1.currentTime >= 2.0) {
         video1.style.pointerEvents = 'auto';
@@ -231,13 +287,9 @@
       }
     });
 
-    // Etapa 2 -> Etapa 3: clique na capa estática inicia o vídeo 2
     img1.addEventListener('click', abrirConvite);
-
-    // Etapa 3 -> Etapa 4: ao terminar o vídeo 2, fixa na imagem estática final
     video2.addEventListener('ended', irParaImagemFinal);
 
-    // Garante o autoplay no mobile; se o Modo Pouca Energia do iPhone bloquear, cai direto na capa estática
     window.addEventListener('DOMContentLoaded', () => {
       video1.muted = true;
       const playPromise = video1.play();
